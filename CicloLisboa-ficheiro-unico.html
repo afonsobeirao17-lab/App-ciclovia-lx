@@ -4,75 +4,94 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CicloLisboa">
 <title>CicloLisboa</title>
 <style>
 :root{
-  --bg:#f6f7f5; --panel:#ffffff; --fg:#15201a; --muted:#5b6a61; --line:#dfe5e0;
-  --accent:#0b6b4a; --accent-fg:#fff; --seg:#0a8f5b; --lane:#e08a00; --shared:#6b7fa8; --planned:#9a6bd6; --route:#1a5fd0; --err:#b3261e;
+  --bg:#f4f6f4; --panel:#ffffff; --fg:#14201a; --muted:#5d6b63; --line:#dde4df;
+  --accent:#0b6b4a; --accent-fg:#fff;
+  --seg:#00a85a; --lane:#f08c00; --shared:#7d8fb3; --planned:#9a6bd6; --route:#1a5fd0; --err:#b3261e;
+  --shadow:0 4px 18px rgba(0,0,0,.22);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#101512; --panel:#171e1a; --fg:#e8efe9; --muted:#9aa9a0; --line:#2a342e;
-  --accent:#3ecf8e; --accent-fg:#06281a; --seg:#2fd08a; --lane:#ffb133; --shared:#8fa6d6; --planned:#b794f4; --route:#6aa0ff; --err:#ff8a80; color-scheme:dark}}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
-#app{display:grid;grid-template-columns:360px 1fr;height:100%}
-#panel{background:var(--panel);border-right:1px solid var(--line);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px;min-width:0}
-#map{min-height:0;min-width:0}
-h1{font-size:20px;margin:0;letter-spacing:-.01em}
-h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 6px}
-.sub{margin:2px 0 0;color:var(--muted)}
-label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:12px;color:var(--muted)}
-.row{display:flex;gap:6px;align-items:stretch}
-input[type=text],input:not([type]){flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
-button,.file{font:inherit;border-radius:6px;padding:8px 10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer;text-align:center}
-button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600;flex:1}
-button.pick-on{outline:2px solid var(--accent)}
+  --bg:#101512; --panel:#1a211d; --fg:#e8efe9; --muted:#9aa9a0; --line:#2c372f;
+  --accent:#3ecf8e; --accent-fg:#06281a;
+  --seg:#2fd08a; --lane:#ffb133; --shared:#8fa6d6; --planned:#b794f4; --route:#6aa0ff; --err:#ff8a80;
+  --shadow:0 4px 18px rgba(0,0,0,.5); color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--fg);
+  font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+#map{position:fixed;inset:0;height:100%;width:100%;z-index:0;background:#dfe6df}
+.card{position:fixed;z-index:500;background:var(--panel);border-radius:14px;box-shadow:var(--shadow);
+  left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px))}
+#search{top:max(10px,env(safe-area-inset-top,0px));padding:8px;display:flex;flex-direction:column;gap:6px}
+.field{position:relative;display:flex;align-items:center;gap:6px}
+.dot{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;background:var(--accent)}
+.dot.b{background:#c62828}
+input[type=text]{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
+input[type=text]::placeholder{color:var(--muted)}
+button{font:inherit;color:var(--fg);cursor:pointer}
+.chip{flex:none;height:42px;min-width:46px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:14px;font-weight:600}
+.chip.pick-on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-form{display:flex;flex-direction:column;gap:10px}
-#status{color:var(--muted);min-height:1.2em}
+#status{padding:2px 4px 0;font-size:13px;color:var(--muted)}
 #status.err,.err{color:var(--err)}
-#routes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-#routes li{border:1px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;display:grid;gap:6px}
-#routes li.sel{border-color:var(--route);box-shadow:0 0 0 1px var(--route)}
-.rtop{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}
-.rtop b{font-size:16px}
+.sugg{position:absolute;z-index:900;left:32px;right:0;top:46px;margin:0;padding:4px;list-style:none;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);max-height:42dvh;overflow:auto}
+.sugg li{padding:9px 10px;border-radius:8px;cursor:pointer;display:grid;gap:1px}
+.sugg li:active,.sugg li:hover{background:var(--bg)}
+.sugg small{color:var(--muted)}
+
+#sheet{bottom:max(10px,env(safe-area-inset-bottom,0px));padding:0 0 10px;max-height:calc(100dvh - 200px);display:flex;flex-direction:column;overflow:hidden}
+#grab{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:8px 0 4px;border:0;background:none;color:var(--muted);font-size:12px;font-weight:600}
+#grab i{width:36px;height:4px;border-radius:2px;background:var(--line)}
+#grab[aria-expanded=true] span::after{content:" ▾"}
+#grab[aria-expanded=false] span::after{content:" ▴"}
+#hint{margin:0;padding:4px 14px 6px;color:var(--muted);font-size:13px}
+#hint[hidden]{display:none}
+#routes{list-style:none;margin:0;padding:2px 12px 4px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;flex:none}
+#routes:empty{display:none}
+#routes li{flex:0 0 min(78%,290px);scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;cursor:pointer;background:var(--panel)}
+#routes li.sel{border-color:var(--route);box-shadow:inset 0 0 0 1px var(--route)}
+.rtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.rtop b{font-size:18px}
+.rtop span{color:var(--muted);font-size:13px}
 .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}
 .bar span{display:block;height:100%}
 .meta{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.link{color:var(--route);text-decoration:none;font-weight:600}
-.link:hover{text-decoration:underline}
-.legend{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
-.chk{flex-direction:row;align-items:center;gap:8px;font-weight:500;font-size:14px;color:var(--fg)}
-.chk i{width:22px;height:5px;border-radius:3px;background:var(--c);display:inline-block}
+.meta b{color:var(--fg)}
+.link{display:block;padding:6px 14px 0;color:var(--route);text-decoration:none;font-weight:600;font-size:14px}
+#more{padding:8px 14px 2px;overflow:auto;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);margin-top:8px}
+#more[hidden]{display:none}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:6px 0 0}
+.chk{display:flex;align-items:center;gap:10px;min-height:32px}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.chk i{width:22px;height:5px;border-radius:3px;background:var(--c);flex:none}
 #data-info{color:var(--muted);font-size:12px}
-.file{flex:1;font-weight:500}
-#keygate-unused{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:16px;z-index:10}
-#keygate[hidden]{display:none}
-#keyform{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px}
-#keyform h2{font-size:16px;text-transform:none;letter-spacing:0;color:var(--fg);margin:0}
-#keyform p{margin:0;color:var(--muted)}
-@media (max-width:760px){
-  #app{grid-template-columns:1fr;grid-template-rows:55% 45%;}
-  #map{order:-1}
-  #panel{border-right:0;border-top:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
-}
-
-.field{position:relative;display:flex;flex-direction:column;gap:4px}
-.field>label{font-weight:600;font-size:12px;color:var(--muted)}
-.sugg{position:absolute;z-index:1000;left:0;right:0;top:100%;margin:2px 0 0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.18);max-height:240px;overflow:auto}
-.sugg li{padding:8px 10px;border-radius:6px;cursor:pointer;display:grid}
-.sugg li:hover,.sugg li.on{background:var(--bg)}
-.sugg small{color:var(--muted)}
-.seg-ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.seg-ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg-ctl button{height:38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:14px;font-weight:600}
 .seg-ctl button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);background:var(--accent)}
+
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);background:#0b6b4a}
 .pin span{transform:rotate(45deg);color:#fff;font-weight:700;font-size:12px}
 .pin.b{background:#c62828}
 .me{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
 .leaflet-container{font:inherit}
-@media (prefers-color-scheme:dark){.leaflet-control-attribution{background:rgba(23,30,26,.8)!important;color:#9aa9a0}.leaflet-control-attribution a{color:#6aa0ff}}
+.leaflet-control-attribution{font-size:10px!important;margin-bottom:0!important}
+.leaflet-bottom{z-index:400}
+
+@media (min-width:760px){
+  .card{left:12px;right:auto;width:380px}
+  #search{top:12px}
+  #sheet{bottom:12px;max-height:calc(100dvh - 190px)}
+  #routes{flex-direction:column;overflow-x:hidden;overflow-y:auto}
+  #routes li{flex:none}
+  .leaflet-top.leaflet-left{left:auto;right:0}
+}
+[hidden]{display:none!important}
 
 /* required styles */
 
@@ -739,52 +758,47 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </style>
 </head>
 <body>
-<div id="app">
-  <aside id="panel">
-    <header>
-      <h1>CicloLisboa</h1>
-      <p class="sub">Rotas de bicicleta avaliadas contra a rede ciclável da CML.</p>
-    </header>
+<div id="map" aria-label="Mapa"></div>
 
-    <form id="route-form" autocomplete="off">
-      <div class="field">
-        <label for="from">Origem</label>
-        <div class="row"><input id="from" placeholder="Morada ou local em Lisboa" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <button type="button" class="ghost" data-pick="from" title="Escolher no mapa">Mapa</button>
-          <button type="button" class="ghost" id="locate" title="Usar a minha posição">GPS</button></div>
-        <ul class="sugg" id="sugg-from" hidden></ul>
-      </div>
-      <div class="field">
-        <label for="to">Destino</label>
-        <div class="row"><input id="to" placeholder="Morada ou local" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <button type="button" class="ghost" data-pick="to" title="Escolher no mapa">Mapa</button>
-          <button type="button" class="ghost" id="swap" title="Trocar origem e destino">⇅</button></div>
-        <ul class="sugg" id="sugg-to" hidden></ul>
-      </div>
-      <button class="primary" type="submit">Calcular rotas</button>
-    </form>
+<form id="search" class="card" autocomplete="off">
+  <div class="field">
+    <span class="dot a">A</span>
+    <input id="from" type="text" placeholder="Origem" aria-label="Origem" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <button type="button" class="chip" data-pick="from">Mapa</button>
+    <button type="button" class="chip" id="locate">GPS</button>
+    <ul class="sugg" id="sugg-from" hidden></ul>
+  </div>
+  <div class="field">
+    <span class="dot b">B</span>
+    <input id="to" type="text" placeholder="Destino" aria-label="Destino" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button type="button" class="chip" data-pick="to">Mapa</button>
+    <button type="button" class="chip" id="swap" aria-label="Trocar origem e destino">⇅</button>
+    <ul class="sugg" id="sugg-to" hidden></ul>
+  </div>
+  <div id="status" role="status" hidden></div>
+</form>
 
-    <div id="status" role="status"></div>
-    <ol id="routes"></ol>
-    <a id="gmaps-link" class="link" target="_blank" rel="noopener" hidden>Abrir rota no Google Maps</a>
+<section id="sheet" class="card">
+  <button type="button" id="grab" aria-expanded="false"><i></i><span>Camadas e mapa</span></button>
+  <p id="hint">Escreve uma origem e um destino em Lisboa, ou carrega muito tempo no mapa para marcar pontos.</p>
+  <ol id="routes"></ol>
+  <a id="gmaps-link" class="link" target="_blank" rel="noopener" hidden>Abrir rota no Google Maps</a>
+  <div id="more" hidden>
+    <h2>Rede ciclável (CML)</h2>
+    <label class="chk"><input type="checkbox" data-layer="segregated" checked><i style="--c:var(--seg)"></i>Pista ciclável (segregada)</label>
+    <label class="chk"><input type="checkbox" data-layer="lane" checked><i style="--c:var(--lane)"></i>Faixa ciclável</label>
+    <label class="chk"><input type="checkbox" data-layer="shared" checked><i style="--c:var(--shared)"></i>Coexistência (só com zoom)</label>
+    <label class="chk"><input type="checkbox" data-layer="planned"><i style="--c:var(--planned)"></i>Rede planeada</label>
+    <div id="data-info"></div>
+    <h2>Mapa de base</h2>
+    <div class="seg-ctl" id="basemaps">
+      <button type="button" data-base="osm">Ruas</button>
+      <button type="button" data-base="cyclosm">CyclOSM</button>
+      <button type="button" data-base="sat">Satélite</button>
+    </div>
+  </div>
+</section>
 
-    <section class="legend">
-      <h2>Rede ciclável (CML)</h2>
-      <label class="chk"><input type="checkbox" data-layer="segregated" checked><i style="--c:var(--seg)"></i>Pista ciclável (segregada)</label>
-      <label class="chk"><input type="checkbox" data-layer="lane" checked><i style="--c:var(--lane)"></i>Faixa ciclável</label>
-      <label class="chk"><input type="checkbox" data-layer="shared" checked><i style="--c:var(--shared)"></i>Via banalizada / coexistência</label>
-      <label class="chk"><input type="checkbox" data-layer="planned"><i style="--c:var(--planned)"></i>Rede planeada (não entra na pontuação)</label>
-      <div id="data-info"></div>
-      <h2>Mapa de base</h2>
-      <div class="seg-ctl" id="basemaps">
-        <button type="button" data-base="osm">Ruas</button>
-        <button type="button" data-base="cyclosm">CyclOSM</button>
-        <button type="button" data-base="sat">Satélite</button>
-      </div>
-    </section>
-  </aside>
-  <main id="map" aria-label="Mapa"></main>
-</div>
 <script>
 /* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -822,7 +836,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   const state = {
     map: null, base: null, canvas: null,
-    net: [], grid: new Map(), visible: { segregated: true, lane: true, shared: true, planned: false },
+    net: [], groups: {}, grid: new Map(), visible: { segregated: true, lane: true, shared: true, planned: false },
     pts: { from: null, to: null }, pins: {}, pick: null, me: null,
     routes: [], routeLayers: [], sel: 0, reqId: 0,
   };
@@ -840,7 +854,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function init() {
     refreshColors();
     state.canvas = L.canvas({ padding: 0.3 });
-    state.map = L.map("map", { center: CENTER, zoom: 13, preferCanvas: true });
+    state.map = L.map("map", { center: CENTER, zoom: 13, preferCanvas: true, zoomControl: !L.Browser.mobile });
+    state.map.on("zoomend", styleNet);
     setBase(safe.get("ciclolisboa.base") || "osm");
     state.map.on("click", onMapClick);
     state.map.on("contextmenu", (e) => setPoint(state.pts.from ? "to" : "from", e.latlng, "Ponto no mapa")); // pressão longa
@@ -863,16 +878,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
     setInfo("A carregar rede ciclável…");
     try {
       const j = window.__CICLO_DATA__;
-      state.net = j.segs.map((s) => {
-        const pts = s.p.map((c) => [c[0], c[1]]);
-        const line = L.polyline(pts, {
-          renderer: state.canvas, color: typeColor(s.t), interactive: false,
-          weight: s.t === "segregated" ? 4 : s.t === "planned" ? 2 : 3,
-          opacity: s.t === "shared" || s.t === "planned" ? 0.6 : 0.9, dashArray: s.t === "planned" ? "5 5" : null,
-        });
-        return { type: s.t, pts, line };
-      });
-      applyVisibility(); buildGrid();
+      state.net = j.segs.map((x) => ({ type: x.t, pts: x.p.map((c) => [c[0], c[1]]) }));
+      for (const t of ["planned", "shared", "lane", "segregated"]) { // desenha por tipo, o mais importante por cima
+        state.groups[t] = L.polyline(state.net.filter((x) => x.type === t).map((x) => x.pts), { renderer: state.canvas, interactive: false, lineCap: "round", lineJoin: "round" });
+      }
+      styleNet(); buildGrid();
       const km = {};
       for (const s of state.net) if (s.type !== "planned") km[s.type] = (km[s.type] || 0) + pathLen(s.pts) / 1000;
       const f = (t) => (km[t] || 0).toFixed(0);
@@ -880,12 +890,25 @@ svg.leaflet-image-layer.leaflet-interactive path {
       if (state.routes.length) scoreRoutes();
     } catch (e) { setInfo("Falha a carregar a rede (" + e.message + ").", true); }
   }
-  function applyVisibility() {
-    for (const s of state.net) {
-      const on = state.visible[s.type];
-      if (on && !state.map.hasLayer(s.line)) s.line.addTo(state.map);
-      if (!on && state.map.hasLayer(s.line)) state.map.removeLayer(s.line);
+  function applyVisibility() { styleNet(); }
+  function styleNet() {
+    if (!state.map) return;
+    const z = state.map.getZoom();
+    const base = z <= 12 ? 1.2 : z <= 13 ? 1.8 : z <= 14 ? 2.4 : z <= 15 ? 3.2 : z <= 16 ? 4.2 : 5.5;
+    const sty = {
+      segregated: { weight: base * 1.15, opacity: 0.95, show: true },
+      lane: { weight: base, opacity: 0.95, show: true },
+      shared: { weight: base * 0.75, opacity: 0.55, show: z >= 14 },
+      planned: { weight: base * 0.7, opacity: 0.7, show: true, dash: "4 6" },
+    };
+    for (const t in state.groups) {
+      const g = state.groups[t], o = sty[t], on = state.visible[t] && o.show;
+      g.setStyle({ color: typeColor(t), weight: o.weight, opacity: o.opacity, dashArray: o.dash || null });
+      if (on && !state.map.hasLayer(g)) g.addTo(state.map);
+      if (!on && state.map.hasLayer(g)) state.map.removeLayer(g);
     }
+    for (const t of ["planned", "shared", "lane", "segregated"]) if (state.groups[t] && state.map.hasLayer(state.groups[t])) state.groups[t].bringToFront();
+    state.routeLayers.forEach((l) => l.bringToFront());
   }
   function setInfo(t, err) { const el = $("#data-info"); el.textContent = t; el.className = err ? "err" : ""; }
 
@@ -965,8 +988,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const items = j.features.filter((f) => !f.properties.countrycode || f.properties.countrycode === "PT");
           ul.innerHTML = "";
           if (!items.length) { ul.innerHTML = "<li><small>Sem resultados na região de Lisboa.</small></li>"; ul.hidden = false; return; }
+          const seen = new Set();
           for (const f of items) {
             const { main, sub } = label(f.properties), li = document.createElement("li");
+            if (seen.has(main + "|" + sub) || seen.size >= 5) continue;
+            seen.add(main + "|" + sub);
             li.dataset.ok = "1";
             li.innerHTML = `<span>${esc(main)}</span><small>${esc(sub)}</small>`;
             li.addEventListener("mousedown", (e) => e.preventDefault());
@@ -1038,7 +1064,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       return setStatus("Sem rota (" + why + "). O serviço pode estar indisponível ou o ponto estar fora de uma via ciclável. Tenta de novo ou abre no Google Maps.", true);
     }
     state.routes = ok; state.sel = 0; scoreRoutes(); setStatus("");
-    state.map.fitBounds(L.latLngBounds(ok.flatMap((r) => r.pts)), { padding: [40, 40] });
+    const tl = $("#search").getBoundingClientRect().bottom + 16, bt = $("#sheet").getBoundingClientRect().height + 24;
+    state.map.fitBounds(L.latLngBounds(ok.flatMap((r) => r.pts)), { paddingTopLeft: [24, tl], paddingBottomRight: [24, bt] });
   }
 
   function scoreRoutes() { state.routes.forEach((x) => (x.score = scorePath(x.pts))); renderList(); drawRoutes(); }
@@ -1047,7 +1074,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   const fmtD = (m) => (m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km");
 
   function renderList() {
-    const ol = $("#routes"); ol.innerHTML = "";
+    const ol = $("#routes"); ol.innerHTML = ""; $("#hint").hidden = true;
     const best = Math.max(...state.routes.map((x) => x.score.pct)), flat = Math.min(...state.routes.map((x) => x.ascent));
     state.routes.forEach((x, i) => {
       const s = x.score, li = document.createElement("li");
@@ -1059,8 +1086,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       li.innerHTML =
         `<div class="rtop"><b>${fmtT(x.time)}</b><span>${fmtD(x.dist)} · ↑ ${Math.round(x.ascent)} m</span></div>` +
         `<div class="bar"><span style="width:${seg}%;background:${COLORS["--seg"]}"></span><span style="width:${lane}%;background:${COLORS["--lane"]}"></span><span style="width:${sh}%;background:${COLORS["--shared"]}"></span></div>` +
-        `<div class="meta">${s.pct.toFixed(0)}% em rede ciclável (${seg.toFixed(0)}% segregada · ${lane.toFixed(0)}% faixa · ${sh.toFixed(0)}% coexistência)<br>${esc(Array.from(new Set(tags)).join(" · "))}</div>`;
-      const pick = () => { state.sel = i; renderList(); drawRoutes(); };
+        `<div class="meta"><b>${s.pct.toFixed(0)}% em rede ciclável</b> · ${seg.toFixed(0)}% pista · ${lane.toFixed(0)}% faixa · ${sh.toFixed(0)}% coex.<br>${esc(Array.from(new Set(tags)).join(" · "))}</div>`;
+      const pick = () => { state.sel = i; renderList(); drawRoutes(); const c = $("#routes").children[i]; if (c) c.scrollIntoView({ inline: "nearest", block: "nearest" }); };
       li.addEventListener("click", pick); li.addEventListener("keydown", (e) => e.key === "Enter" && pick());
       ol.appendChild(li);
     });
@@ -1073,23 +1100,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
     state.routeLayers.forEach((l) => state.map.removeLayer(l)); state.routeLayers = [];
     state.routes.forEach((x, i) => {
       if (i === state.sel) return;
-      const l = L.polyline(x.pts, { color: COLORS["--route"], weight: 7, opacity: 0.4 }).addTo(state.map);
-      l.on("click", () => { state.sel = i; renderList(); drawRoutes(); });
-      state.routeLayers.push(l);
+      const l = L.polyline(x.pts, { color: COLORS["--route"], weight: 5, opacity: 0.55, dashArray: "1 8", lineCap: "round" }).addTo(state.map);
+      const hit = L.polyline(x.pts, { weight: 22, opacity: 0 }).addTo(state.map);
+      hit.on("click", () => { state.sel = i; renderList(); drawRoutes(); });
+      state.routeLayers.push(l, hit);
     });
     const cur = state.routes[state.sel];
     if (cur) {
-      state.routeLayers.push(L.polyline(cur.pts, { color: "#fff", weight: 10, opacity: 0.9, interactive: false }).addTo(state.map));
-      state.routeLayers.push(L.polyline(cur.pts, { color: COLORS["--route"], weight: 6, opacity: 1, interactive: false }).addTo(state.map));
+      state.routeLayers.push(L.polyline(cur.pts, { color: "#fff", weight: 9, opacity: 0.95, interactive: false }).addTo(state.map));
+      state.routeLayers.push(L.polyline(cur.pts, { color: COLORS["--route"], weight: 5, opacity: 1, interactive: false }).addTo(state.map));
     }
+    for (const w of ["from", "to"]) if (state.pins[w]) state.pins[w].setZIndexOffset(1000);
   }
 
   // ---------- UI ----------
-  function setStatus(t, err) { const el = $("#status"); el.textContent = t; el.className = err ? "err" : ""; }
+  function setStatus(t, err) { const el = $("#status"); el.textContent = t; el.className = err ? "err" : ""; el.hidden = !t; }
 
   function bindUI() {
     bindSearch("from"); bindSearch("to");
-    $("#route-form").addEventListener("submit", (e) => { e.preventDefault(); calcRoutes(); });
+    $("#grab").addEventListener("click", () => {
+      const more = $("#more"), open = more.hidden;
+      more.hidden = !open; $("#grab").setAttribute("aria-expanded", String(open));
+    });
+    $("#search").addEventListener("submit", (e) => { e.preventDefault(); calcRoutes(); });
     $("#swap").addEventListener("click", () => {
       const f = $("#from"), t = $("#to"); [f.value, t.value] = [t.value, f.value];
       [state.pts.from, state.pts.to] = [state.pts.to, state.pts.from]; syncPins();
@@ -1113,7 +1146,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     $$("[data-layer]").forEach((c) => c.addEventListener("change", () => { state.visible[c.dataset.layer] = c.checked; applyVisibility(); }));
     $$("#basemaps button").forEach((b) => b.addEventListener("click", () => setBase(b.dataset.base)));
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      refreshColors(); state.net.forEach((s) => s.line.setStyle({ color: typeColor(s.type) })); drawRoutes(); renderList();
+      refreshColors(); styleNet(); if (state.routes.length) { drawRoutes(); renderList(); }
     });
   }
 
