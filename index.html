@@ -211,6 +211,34 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 @media (prefers-reduced-motion:reduce){.nav .ring{animation:none}}
 .turnpin{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-fg);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;font-size:18px;font-weight:700;line-height:1}
 
+/* ---- refinamento dos ícones ---- */
+svg{stroke-width:2}
+.ib{color:var(--accent);background:var(--accent-soft)}
+.ib svg{width:22px;height:22px}
+#swap{color:var(--muted);background:var(--field)}
+#locate{background:var(--accent);color:var(--accent-fg)}
+#locate:active{filter:brightness(.92)}
+.ib.pick-on{box-shadow:0 0 0 2px var(--accent) inset}
+#tabs button{position:relative;padding:7px 0 6px}
+#tabs button svg{width:24px;height:24px;transition:transform .15s}
+#tabs button.on{color:var(--accent)}
+#tabs button.on::before{content:"";position:absolute;top:2px;left:50%;width:56px;height:30px;margin-left:-28px;border-radius:15px;background:var(--accent-soft);z-index:0}
+#tabs button.on svg{position:relative;z-index:1;stroke-width:2.2}
+#tabs button:not(.on) svg{position:relative;z-index:1}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px}
+.cta svg{width:20px;height:20px;fill:currentColor;stroke:currentColor;stroke-width:1.5}
+.swatch{display:grid;place-items:center;background:var(--g-hi);color:#fff}
+.swatch svg{width:14px;height:14px;stroke:#fff;stroke-width:2.2}
+.gpop h4{display:flex;align-items:center;gap:6px}
+.gpop .hb{width:20px;height:20px;color:var(--accent);flex:none}
+.clear svg{color:var(--muted)}
+/* marcadores */
+.pin{width:32px;height:32px;border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+.pin span{font-size:13px}
+.gira{border-width:2.5px;box-shadow:0 2px 5px rgba(0,0,0,.5)}
+.turnpin{width:38px;height:38px;font-size:20px;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.dot{box-shadow:0 1px 4px rgba(0,0,0,.3)}
+
 /* required styles */
 
 .leaflet-pane,
@@ -884,6 +912,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="18" r="2.2"/></symbol>
+    <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16L9.5 8.5H15l3.5 7.5M9.5 8.5L12 16h-6.5M15 8.5l-1-3h2.4M8 6.3h3"/></symbol>
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4.2L5 20z"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></symbol>
   </defs>
 </svg>
@@ -913,7 +943,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <div class="pane" id="pane-routes">
       <p id="hint">Escolhe origem e destino em Lisboa, ou carrega muito tempo no mapa para marcar pontos. As tuas preferências definem a rota.</p>
       <ol id="routes"></ol>
-      <button type="button" id="start-trip" class="cta" hidden>Iniciar viagem</button>
+      <button type="button" id="start-trip" class="cta" hidden><svg><use href="#i-nav"/></svg>Iniciar viagem</button>
       <a id="gmaps-link" class="link" target="_blank" rel="noopener" hidden>Abrir rota no Google Maps</a>
     </div>
 
@@ -948,7 +978,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
     <div class="pane" id="pane-layers" hidden>
       <h3>GIRA</h3>
-      <label class="chk"><input type="checkbox" id="gira-toggle" checked><span class="swatch"></span>Estações e bicicletas disponíveis</label>
+      <label class="chk"><input type="checkbox" id="gira-toggle" checked><span class="swatch"><svg><use href="#i-bike"/></svg></span>Estações e bicicletas disponíveis</label>
       <div id="gira-info" class="note"></div>
       <h3>Rede ciclável (CML)</h3>
       <label class="chk"><input type="checkbox" data-layer="segregated" checked><i style="--c:var(--seg)"></i>Pista ciclável (segregada)</label>
@@ -1534,7 +1564,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
   function giraPopup(s, stale) {
     const age = ageMin(s.updated), dock = s.docks == null ? "–" : s.docks;
     const warn = !s.active ? "Estação inativa." : stale ? "Sem dados em tempo real: a disponibilidade pode estar errada." : "";
-    return `<h4>${esc(s.name)}</h4>` +
+    return `<h4><svg class="hb"><use href="#i-bike"/></svg>${esc(s.name)}</h4>` +
       `<div class="nums"><div><b>${stale || s.bikes == null ? "–" : s.bikes}</b><small>bicicletas</small></div><div><b>${dock}</b><small>${s.docksKind === "free" ? "docas livres" : "docas"}</small></div></div>` +
       `<small>Atualizado ${fmtAge(age)}${s.num ? " · estação " + esc(s.num) : ""}</small>${warn ? `<p class="warn">${warn}</p>` : ""}` +
       `<div class="acts"><button data-gira="from" data-lat="${s.lat}" data-lng="${s.lng}" data-name="${esc(s.name)}">Partir daqui</button><button class="sec" data-gira="to" data-lat="${s.lat}" data-lng="${s.lng}" data-name="${esc(s.name)}">Ir para aqui</button></div>`;
