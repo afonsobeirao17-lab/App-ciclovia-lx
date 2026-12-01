@@ -239,6 +239,19 @@ svg{stroke-width:2}
 .turnpin{width:38px;height:38px;font-size:20px;box-shadow:0 3px 10px rgba(0,0,0,.5)}
 .dot{box-shadow:0 1px 4px rgba(0,0,0,.3)}
 
+/* ---- "tu" no mapa: ponto azul com anel, precisão e feixe de direção ---- */
+.nav{width:46px;height:46px}
+.nav .ring{background:radial-gradient(circle,rgba(26,115,232,.28),rgba(26,115,232,.10) 62%,rgba(26,115,232,0) 70%);border:0;animation:pulse 2.4s ease-out infinite}
+.nav .dirs{position:absolute;inset:0;display:grid;place-items:center;transition:transform .25s linear}
+.nav .beam{position:absolute;left:50%;bottom:50%;width:78px;height:64px;margin-left:-39px;margin-bottom:6px;pointer-events:none;
+  background:linear-gradient(to top,rgba(26,115,232,.55),rgba(26,115,232,0));clip-path:polygon(50% 100%,0 0,100% 0);-webkit-clip-path:polygon(50% 100%,0 0,100% 0)}
+.nav .core{position:relative;width:32px;height:32px;border-radius:50%;transition:none;transform:none;
+  background:radial-gradient(circle at 35% 30%,#4a95ff,#1a5fd6 70%);border:3.5px solid #fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.45),0 0 0 1px rgba(26,95,214,.35)}
+.nav .core svg{width:17px;height:17px;fill:#fff;stroke:none;transform:translateY(-.5px)}
+.nav.still .core{width:22px;height:22px;border-width:3px}
+.nav.still .ring{animation-duration:3s}
+
 /* required styles */
 
 .leaflet-pane,
@@ -1272,7 +1285,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
   function syncPins() {
     for (const w of ["from", "to"]) {
       if (state.pins[w]) { state.map.removeLayer(state.pins[w]); state.pins[w] = null; }
-      if (state.pts[w]) state.pins[w] = L.marker(state.pts[w], { icon: pinIcon(w), zIndexOffset: 1000, keyboard: false }).addTo(state.map);
+      if (state.pts[w] && !(trip.on && w === "from")) state.pins[w] = L.marker(state.pts[w], { icon: pinIcon(w), zIndexOffset: 1000, keyboard: false }).addTo(state.map);
     }
   }
   function setPoint(which, latlng, text) {
@@ -1596,7 +1609,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
     return (Math.atan2(y, x) / r + 360) % 360;
   };
   const navIcon = () => L.divIcon({ className: "", iconSize: [46, 46], iconAnchor: [23, 23],
-    html: '<div class="nav"><i class="ring"></i><div class="core"><svg viewBox="0 0 24 24"><path d="M12 2.5l7.5 18.5L12 16.6 4.5 21z"/></svg></div></div>' });
+    html: '<div class="nav"><i class="ring"></i><div class="dirs"><i class="beam"></i><div class="core"><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4.2L5 20z"/></svg></div></div></div>' });
   const canRotate = () => typeof state.map.setBearing === "function";
   function routeBearing(loc) {
     const pts = trip.route.pts; let j = loc.idx + 1;
@@ -1615,7 +1628,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
     const up = trip.headUp && canRotate();
     /* o mapa gira ao contrário do rumo: a frente fica no topo */ if (up) state.map.setBearing((360 - trip.heading) % 360); else if (canRotate() && state.map.getBearing && state.map.getBearing() !== 0) state.map.setBearing(0);
     if (trip.follow && trip.lastLL) state.map.setView(trip.lastLL, state.map.getZoom(), { animate: false }); // boneco sempre no centro
-    const core = trip.dot && trip.dot._icon && trip.dot._icon.querySelector(".core");
+    const core = trip.dot && trip.dot._icon && trip.dot._icon.querySelector(".dirs");
     if (core) core.style.transform = "rotate(" + (up ? 0 : trip.heading) + "deg)";
   }
   function applyHeading(ll, loc, now) {
@@ -1680,6 +1693,10 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
   const fmtClock = (ms) => new Date(ms).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
   const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };
 
+  function clearMe() {
+    if (state.me) state.map.removeLayer(state.me); state.me = null;
+    if (state.meAcc) state.map.removeLayer(state.meAcc); state.meAcc = null;
+  }
   function startTrip() {
     const r = state.routes[state.sel]; if (!r) return;
     if (!navigator.geolocation) return setStatus("Geolocalização indisponível neste browser.", true);
@@ -1687,7 +1704,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
     $("#trip-north").textContent = "Norte"; $("#trip-north").hidden = !canRotate();
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") DeviceOrientationEvent.requestPermission().then((r) => { if (r === "granted") listenCompass(); }).catch(() => {});
     else listenCompass();
-    startTripRoute(r);
+    startTripRoute(r); clearMe(); syncPins(); // durante a viagem o ponto azul substitui o pino A
     trip.trailLine = L.polyline([], { color: "#12a37f", weight: 6, opacity: 0.95, interactive: false }).addTo(state.map);
     $("#search").hidden = true; $("#sheet").hidden = true; $("#trip").hidden = false; $("#tripbar").hidden = false; $("#trip-center").hidden = true;
     $("#trip-glyph").textContent = "↑"; $("#trip-dist").textContent = "A procurar GPS…"; $("#trip-text").textContent = "Mantém o ecrã aceso e ao ar livre.";
@@ -1753,7 +1770,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
     if (trip.dot) state.map.removeLayer(trip.dot); trip.dot = null;
     if (trip.turn) state.map.removeLayer(trip.turn); trip.turn = null; trip.turnKey = -2;
     stopCompass(); if (canRotate()) state.map.setBearing(0);
-    $("#trip").hidden = true; $("#tripbar").hidden = true;
+    $("#trip").hidden = true; $("#tripbar").hidden = true; syncPins();
     if (show) {
       $("#sum-dist").textContent = fmtD(km); $("#sum-time").textContent = fmtDur(ms);
       $("#sum-avg").textContent = ms > 0 ? ((km / 1000) / (ms / 3600000)).toFixed(1).replace(".", ",") : "–";
@@ -1804,8 +1821,10 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
       setStatus("A obter posição…");
       navigator.geolocation.getCurrentPosition((p) => {
         const ll = L.latLng(p.coords.latitude, p.coords.longitude);
-        if (state.me) state.map.removeLayer(state.me);
-        state.me = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [16, 16] }), interactive: false }).addTo(state.map);
+        clearMe();
+        const acc = Math.min(p.coords.accuracy || 0, 250);
+        if (acc > 8) state.meAcc = L.circle(ll, { radius: acc, color: "#1a73e8", weight: 1, opacity: 0.5, fillColor: "#1a73e8", fillOpacity: 0.12, interactive: false }).addTo(state.map);
+        state.me = L.marker(ll, { icon: L.divIcon({ className: "", iconSize: [46, 46], iconAnchor: [23, 23], html: '<div class="nav still"><i class="ring"></i><div class="core"></div></div>' }), interactive: false, zIndexOffset: 1800 }).addTo(state.map);
         setStatus(""); setPoint("from", ll, "A minha posição");
       }, () => setStatus("Sem acesso à posição. Permite a localização no browser.", true), { enableHighAccuracy: true, timeout: 12000 });
     });
