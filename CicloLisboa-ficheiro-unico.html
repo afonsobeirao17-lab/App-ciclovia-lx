@@ -6,7 +6,29 @@
 <meta name="theme-color" content="#0b6b4a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CicloLisboa">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>CicloLisboa</title>
+<script>
+/* aviso visível se algo falhar ao arrancar (em vez de uma página em branco) */
+(function () {
+  function show(msg) {
+    try {
+      var d = document.getElementById("fatal");
+      if (!d) { d = document.createElement("div"); d.id = "fatal"; d.setAttribute("role", "alert");
+        d.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#b3261e;color:#fff;padding:12px 14px;border-radius:12px;font:14px/1.35 -apple-system,system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4)";
+        d.onclick = function () { location.reload(); };
+        (document.body || document.documentElement).appendChild(d); }
+      d.textContent = "Erro ao iniciar a app: " + msg + " — toca para recarregar.";
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (e) { if (e && e.message) show(e.message + (e.lineno ? " (linha " + e.lineno + ")" : "")); });
+  window.addEventListener("unhandledrejection", function (e) { var r = e && e.reason; if (r && !(r.name === "AbortError")) show(String(r.message || r)); });
+})();
+</script>
 <style>
 :root{
   --bg:#f2f5f3; --panel:#ffffff; --fg:#13201a; --muted:#5b6b62; --line:#e1e8e3; --field:#f1f4f2;
@@ -1040,7 +1062,12 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
     refreshColors();
     loadPrefs();
     state.canvas = L.canvas({ padding: 0.3 });
-    state.map = L.map("map", { center: CENTER, zoom: 13, preferCanvas: true, zoomControl: false, rotate: true, bearing: 0, touchRotate: false, rotateControl: false });
+    const mapOpts = { center: CENTER, zoom: 13, preferCanvas: true, zoomControl: false };
+    try { state.map = L.map("map", { ...mapOpts, rotate: true, bearing: 0, touchRotate: false, rotateControl: false }); }
+    catch (e) { // plugin de rotação incompatível: mapa normal (a viagem continua, sem rodar)
+      const el = document.getElementById("map"); if (el) delete el._leaflet_id;
+      state.map = L.map("map", mapOpts);
+    }
     L.control.zoom({ position: "topright", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(state.map);
     state.map.on("zoomend", () => { styleNet(); renderGira(); });
     setBase(safe.get("ciclolisboa.base") || "osm");
