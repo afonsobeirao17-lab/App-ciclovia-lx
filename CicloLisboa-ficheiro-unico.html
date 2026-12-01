@@ -1000,7 +1000,12 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
   const BROUTER = "https://brouter.de/brouter";
   const GIRA_WFS = "https://emel.city-platform.com/maps/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=Vetor:emel_gira_stations&srsName=EPSG:4326&outputFormat=application/json";
   const GIRA_CB = "https://api.citybik.es/v2/networks/gira";
-  const GIRA_REFRESH_MS = 60000, GIRA_STALE_MIN = 30;
+  const GIRA_REFRESH_MS = 30000, GIRA_STALE_MIN = 30;
+  // Firestore da VAIMOO (o mesmo que a Gira+ lê), só leitura, filtrado pelo tenant da GIRA. Interface não documentada: pode mudar.
+  const VAIMOO = "https://firestore.googleapis.com/v1/projects/vaimoorotterdam/databases/(default)/documents:runQuery";
+  const GIRA_TENANT = "P1/EML/EML/", GIRA_INTERNAL = new Set([4552, 4779]);
+  const GIRA_OUT = new Set(["DISABLED", "UNAVAILABLE_BY_SYSTEM", "UNAVAILABLE_BY_OPERATOR", "UNKNOWN"]);
+  const GIRA_FLAGGED_COMMENT = "Service status is not OK; \t";
 
   const OSMA = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const BASES = {
@@ -1421,14 +1426,49 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
         active: !s.extra || (s.extra.status === "ok" && s.extra.online !== false), updated: s.timestamp ? new Date(String(s.timestamp).replace("+00:00Z", "Z")) : null };
     });
   }
+
+  // --- GIRA em tempo real (Firestore da VAIMOO, via REST) ---
+  const fsVal = (v) => (v == null ? null : v.integerValue !== undefined ? +v.integerValue : v.doubleValue !== undefined ? v.doubleValue : v.stringValue !== undefined ? v.stringValue : v.booleanValue !== undefined ? v.booleanValue : v.geoPointValue || null);
+  const fsFilter = (field, value) => ({ fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: value } } });
+  async function fsQuery(collectionId, extra, fields) {
+    const where = extra ? { compositeFilter: { op: "AND", filters: [fsFilter("Tenant", GIRA_TENANT), extra] } } : fsFilter("Tenant", GIRA_TENANT);
+    const r = await fetch(VAIMOO, { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId }], where, select: { fields: fields.map((f) => ({ fieldPath: f })) } } }) });
+    if (!r.ok) throw new Error("GIRA " + r.status);
+    return (await r.json()).filter((x) => x.document).map((x) => Object.fromEntries(Object.entries(x.document.fields || {}).map(([k, v]) => [k, fsVal(v)])));
+  }
+  async function loadVaimoo() {
+    const [st, fl] = await Promise.all([
+      fsQuery("docking-stations", null, ["DockingStationId", "Name", "Location", "AvailableBikes", "FreeDocks", "DockLimit", "ServiceStatus"]),
+      fsQuery("bikes", fsFilter("Comment", GIRA_FLAGGED_COMMENT), ["DockingStationId"]).catch(() => []), // sem a correção, usa AvailableBikes
+    ]);
+    if (!st.length) throw new Error("GIRA sem estações");
+    const flagged = new Map(); fl.forEach((b) => flagged.set(b.DockingStationId, (flagged.get(b.DockingStationId) || 0) + 1));
+    const now = new Date();
+    return st.filter((x) => !GIRA_INTERNAL.has(x.DockingStationId) && x.Location).map((x) => {
+      const m = /^\s*(\d+)\s*-\s*(.*)$/.exec(x.Name || "");
+      const bikes = Math.max(0, Math.trunc(Number(x.AvailableBikes) || 0) - (flagged.get(x.DockingStationId) || 0));
+      return { id: x.DockingStationId, name: (m && m[2]) || x.Name || "Estação", num: m ? m[1] : "", lat: x.Location.latitude, lng: x.Location.longitude,
+        bikes, docks: Number.isFinite(+x.FreeDocks) ? +x.FreeDocks : null, docksKind: "free", active: !GIRA_OUT.has(x.ServiceStatus), updated: now };
+    });
+  }
   async function loadGira() {
+    let vErr = "";
+    try {
+      const list = await loadVaimoo();
+      Object.assign(state.gira, { stations: list, source: "GIRA", fetched: Date.now(), emelErr: "" });
+      renderGira(); giraInfo(); return;
+    } catch (e) { vErr = "GIRA: " + String(e.message || e); }
+    await loadGiraFallback(vErr);
+  }
+  async function loadGiraFallback(vErr) {
     let list = null, source = "", err = "";
     try {
       const r = await fetch(GIRA_WFS, { cache: "no-store" }); if (!r.ok) throw new Error("EMEL " + r.status);
       list = parseEMEL(await r.json()); source = "EMEL";
       if (!list.length) throw new Error("EMEL sem estações");
     } catch (e) {
-      err = String(e.message || e);
+      err = (vErr ? vErr + " · " : "") + String(e.message || e);
       try { const r = await fetch(GIRA_CB, { cache: "no-store" }); if (!r.ok) throw new Error("CityBikes " + r.status); list = parseCB(await r.json()); source = "CityBikes"; }
       catch (e2) { err += " · " + String(e2.message || e2); }
     }
@@ -1447,7 +1487,7 @@ var leafletRotate=(()=>{var B=Object.defineProperty;var S=Object.getOwnPropertyD
     const total = g.stations.reduce((s, x) => s + (x.bikes || 0), 0);
     el.className = "note" + (stale ? " err" : "");
     el.textContent = `${g.stations.length} estações · ${stale ? "sem disponibilidade fiável" : total + " bicicletas"} · fonte ${g.source}, dados ${fmtAge(age)}.` +
-      (g.source !== "EMEL" ? " Não consegui ligar à EMEL (" + (g.emelErr || "erro desconhecido") + "); a usar a CityBikes." : "");
+      (g.source === "CityBikes" ? " Sem ligação em tempo real (" + (g.emelErr || "erro desconhecido") + "); a usar a CityBikes." : "");
   }
   function giraClass(s, stale) { return stale || !s.active || s.bikes == null ? "off" : s.bikes === 0 ? "lo" : s.bikes < 4 ? "mid" : "hi"; }
   function renderGira() {
