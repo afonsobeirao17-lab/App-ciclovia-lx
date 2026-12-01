@@ -2,7 +2,7 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CicloLisboa">
@@ -21,6 +21,7 @@
   --seg:#2fd08a; --lane:#ffb133; --shared:#8fa6d6; --planned:#b794f4; --route:#6aa0ff; --err:#ff8a80;
   --shadow:0 4px 18px rgba(0,0,0,.5); color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{position:fixed;inset:0;width:100%}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--fg);
   font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 #map{position:fixed;inset:0;height:100%;width:100%;z-index:0;background:#dfe6df}
@@ -37,7 +38,9 @@ button{font:inherit;color:var(--fg);cursor:pointer}
 .chip{flex:none;height:42px;min-width:46px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:14px;font-weight:600}
 .chip.pick-on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#status{padding:2px 4px 0;font-size:13px;color:var(--muted)}
+#bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+#status{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+#clear{height:32px;min-width:0;font-size:13px}
 #status.err,.err{color:var(--err)}
 .sugg{position:absolute;z-index:900;left:32px;right:0;top:46px;margin:0;padding:4px;list-style:none;background:var(--panel);
   border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);max-height:42dvh;overflow:auto}
@@ -82,6 +85,8 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .leaflet-container{font:inherit}
 .leaflet-control-attribution{font-size:10px!important;margin-bottom:0!important}
 .leaflet-bottom{z-index:400}
+.leaflet-top.leaflet-right{margin-top:calc(max(10px,env(safe-area-inset-top,0px)) + 150px)}
+.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px}
 
 @media (min-width:760px){
   .card{left:12px;right:auto;width:380px}
@@ -89,7 +94,6 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   #sheet{bottom:12px;max-height:calc(100dvh - 190px)}
   #routes{flex-direction:column;overflow-x:hidden;overflow-y:auto}
   #routes li{flex:none}
-  .leaflet-top.leaflet-left{left:auto;right:0}
 }
 [hidden]{display:none!important}
 
@@ -775,7 +779,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <button type="button" class="chip" id="swap" aria-label="Trocar origem e destino">⇅</button>
     <ul class="sugg" id="sugg-to" hidden></ul>
   </div>
-  <div id="status" role="status" hidden></div>
+  <div id="bar" hidden><span id="status" role="status"></span><button type="button" class="chip" id="clear">Limpar</button></div>
 </form>
 
 <section id="sheet" class="card">
@@ -854,7 +858,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function init() {
     refreshColors();
     state.canvas = L.canvas({ padding: 0.3 });
-    state.map = L.map("map", { center: CENTER, zoom: 13, preferCanvas: true, zoomControl: !L.Browser.mobile });
+    state.map = L.map("map", { center: CENTER, zoom: 13, preferCanvas: true, zoomControl: false });
+    L.control.zoom({ position: "topright", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(state.map);
     state.map.on("zoomend", styleNet);
     setBase(safe.get("ciclolisboa.base") || "osm");
     state.map.on("click", onMapClick);
@@ -997,7 +1002,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             li.innerHTML = `<span>${esc(main)}</span><small>${esc(sub)}</small>`;
             li.addEventListener("mousedown", (e) => e.preventDefault());
             li.addEventListener("click", () => {
-              ul.hidden = true;
+              ul.hidden = true; input.blur(); resetScroll();
               setPoint(which, L.latLng(f.geometry.coordinates[1], f.geometry.coordinates[0]), main + (sub ? ", " + sub : ""));
             });
             ul.appendChild(li);
@@ -1024,7 +1029,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function setPoint(which, latlng, text) {
     state.pts[which] = latlng;
     inputOf(which).value = text || latlng.lat.toFixed(5) + ", " + latlng.lng.toFixed(5);
-    syncPins();
+    syncPins(); updateBar();
     if (state.pts.from && state.pts.to) calcRoutes(); else state.map.panTo(latlng);
   }
   function onMapClick(e) {
@@ -1064,8 +1069,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
       return setStatus("Sem rota (" + why + "). O serviço pode estar indisponível ou o ponto estar fora de uma via ciclável. Tenta de novo ou abre no Google Maps.", true);
     }
     state.routes = ok; state.sel = 0; scoreRoutes(); setStatus("");
+    resetScroll();
     const tl = $("#search").getBoundingClientRect().bottom + 16, bt = $("#sheet").getBoundingClientRect().height + 24;
-    state.map.fitBounds(L.latLngBounds(ok.flatMap((r) => r.pts)), { paddingTopLeft: [24, tl], paddingBottomRight: [24, bt] });
+    state.map.fitBounds(L.latLngBounds(ok.flatMap((r) => r.pts)), { paddingTopLeft: [24, tl], paddingBottomRight: [24, bt], maxZoom: 16 });
   }
 
   function scoreRoutes() { state.routes.forEach((x) => (x.score = scorePath(x.pts))); renderList(); drawRoutes(); }
@@ -1087,7 +1093,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         `<div class="rtop"><b>${fmtT(x.time)}</b><span>${fmtD(x.dist)} · ↑ ${Math.round(x.ascent)} m</span></div>` +
         `<div class="bar"><span style="width:${seg}%;background:${COLORS["--seg"]}"></span><span style="width:${lane}%;background:${COLORS["--lane"]}"></span><span style="width:${sh}%;background:${COLORS["--shared"]}"></span></div>` +
         `<div class="meta"><b>${s.pct.toFixed(0)}% em rede ciclável</b> · ${seg.toFixed(0)}% pista · ${lane.toFixed(0)}% faixa · ${sh.toFixed(0)}% coex.<br>${esc(Array.from(new Set(tags)).join(" · "))}</div>`;
-      const pick = () => { state.sel = i; renderList(); drawRoutes(); const c = $("#routes").children[i]; if (c) c.scrollIntoView({ inline: "nearest", block: "nearest" }); };
+      const pick = () => { state.sel = i; renderList(); drawRoutes(); const c = $("#routes").children[i]; if (c) $("#routes").scrollLeft = Math.max(0, c.offsetLeft - 12); };
       li.addEventListener("click", pick); li.addEventListener("keydown", (e) => e.key === "Enter" && pick());
       ol.appendChild(li);
     });
@@ -1114,10 +1120,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
   }
 
   // ---------- UI ----------
-  function setStatus(t, err) { const el = $("#status"); el.textContent = t; el.className = err ? "err" : ""; el.hidden = !t; }
+  function setStatus(t, err) { const el = $("#status"); el.textContent = t; el.className = err ? "err" : ""; updateBar(); }
+  function updateBar() { $("#bar").hidden = !($("#status").textContent || state.pts.from || state.pts.to || state.routes.length); }
+  function clearAll() {
+    state.reqId++; state.pts = { from: null, to: null }; state.routes = []; state.pick = null;
+    $("#from").value = ""; $("#to").value = "";
+    $$("[data-pick]").forEach((x) => x.classList.remove("pick-on"));
+    syncPins(); drawRoutes(); $("#routes").innerHTML = ""; $("#hint").hidden = false; $("#gmaps-link").hidden = true;
+    setStatus(""); state.map.setView(CENTER, 13); styleNet();
+  }
+  const resetScroll = () => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; };
 
   function bindUI() {
     bindSearch("from"); bindSearch("to");
+    $("#clear").addEventListener("click", clearAll);
+    document.addEventListener("focusout", () => setTimeout(resetScroll, 60));
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(resetScroll, 60));
     $("#grab").addEventListener("click", () => {
       const more = $("#more"), open = more.hidden;
       more.hidden = !open; $("#grab").setAttribute("aria-expanded", String(open));
