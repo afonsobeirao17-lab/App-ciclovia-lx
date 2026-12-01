@@ -16,12 +16,20 @@
   --shadow:0 6px 24px rgba(10,30,20,.20),0 1px 3px rgba(10,30,20,.12);
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f1511; --panel:#19211c; --fg:#e9f0ea; --muted:#9bab9f; --line:#2b362f; --field:#222c26;
   --accent:#3ecf8e; --accent-fg:#05261a; --accent-soft:#1d3a2d;
   --seg:#2fd08a; --lane:#ffb133; --shared:#8fa6d6; --planned:#b794f4; --route:#6aa0ff; --err:#ff8a80;
-  --shadow:0 6px 24px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.4); color-scheme:dark}}
-@media (prefers-color-scheme:dark){:root{--muted:#9bab9f}}
+  --shadow:0 6px 24px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.4);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0f1511; --panel:#19211c; --fg:#e9f0ea; --muted:#9bab9f; --line:#2b362f; --field:#222c26;
+  --accent:#3ecf8e; --accent-fg:#05261a; --accent-soft:#1d3a2d;
+  --seg:#2fd08a; --lane:#ffb133; --shared:#8fa6d6; --planned:#b794f4; --route:#6aa0ff; --err:#ff8a80;
+  --shadow:0 6px 24px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{position:fixed;inset:0;width:100%}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--fg);
@@ -147,6 +155,30 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   #routes li{flex:none}
   .leaflet-top.leaflet-right{margin-top:14px}
 }
+
+#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.85)}
+.cta{height:48px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-fg);font-weight:700;font-size:16px;margin:2px 0 4px}
+.cta:active{filter:brightness(.92)}
+
+/* viagem */
+#trip{top:max(10px,env(safe-area-inset-top,0px));padding:12px 14px;display:flex;align-items:center;gap:14px;background:color-mix(in srgb,var(--accent) 92%,transparent);color:var(--accent-fg)}
+#trip[hidden]{display:none}
+#trip-glyph{flex:none;width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:34px;line-height:1}
+#trip .tt{display:flex;flex-direction:column;min-width:0}
+#trip-dist{font-size:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#trip-text{font-size:14px;opacity:.92;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#tripbar,#tripsum{bottom:max(10px,env(safe-area-inset-bottom,0px));padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+#tripbar[hidden],#tripsum[hidden]{display:none}
+#tripsum h2{margin:0;font-size:18px}
+.stats{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.stats div{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0}
+.stats b{font-size:21px;letter-spacing:-.02em}
+.stats small{color:var(--muted);font-size:11.5px}
+.tbtns{display:flex;gap:8px}
+.tbtns button{flex:1;height:46px;border:0;border-radius:13px;font-weight:700;font-size:15px}
+.tbtns .stop{background:#d1343a;color:#fff}
+.tbtns .sec{background:var(--field);color:var(--fg)}
+@media (min-width:760px){#trip,#tripbar,#tripsum{left:14px;right:auto;width:390px}}
 
 /* required styles */
 
@@ -850,6 +882,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <div class="pane" id="pane-routes">
       <p id="hint">Escolhe origem e destino em Lisboa, ou carrega muito tempo no mapa para marcar pontos. As tuas preferências definem a rota.</p>
       <ol id="routes"></ol>
+      <button type="button" id="start-trip" class="cta" hidden>Iniciar viagem</button>
       <a id="gmaps-link" class="link" target="_blank" rel="noopener" hidden>Abrir rota no Google Maps</a>
     </div>
 
@@ -873,6 +906,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="sw"><span><b>Evitar calçada e piso mau</b><small>Foge de calçada portuguesa, empedrado e caminhos de terra.</small></span><input type="checkbox" data-toggle="badSurface"></label>
       <div class="group"><h3>Velocidade média <output id="speed-out">16 km/h</output></h3>
         <input type="range" id="speed" min="10" max="28" step="1" value="16" aria-label="Velocidade média em km/h">
+      </div>
+      <div class="group"><h3>Aparência</h3>
+        <div class="seg" data-pref="theme">
+          <button type="button" data-v="auto">Automático</button><button type="button" data-v="light">Claro</button><button type="button" data-v="dark">Escuro</button>
+        </div>
       </div>
       <button type="button" class="ghost" id="prefs-reset">Repor preferências</button>
     </div>
@@ -898,6 +936,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <button type="button" data-tab="prefs"><svg><use href="#i-sliders"/></svg>Preferências</button>
     <button type="button" data-tab="layers"><svg><use href="#i-layers"/></svg>Camadas</button>
   </nav>
+</section>
+
+<div id="trip" class="card glass" hidden>
+  <div id="trip-glyph" aria-hidden="true">↑</div>
+  <div class="tt"><b id="trip-dist">A procurar GPS…</b><span id="trip-text">Mantém o ecrã aceso e ao ar livre.</span></div>
+</div>
+<section id="tripbar" class="card glass" hidden>
+  <div class="stats">
+    <div><b id="ts-rem">–</b><small>restante</small></div>
+    <div><b id="ts-eta">–</b><small>chegada</small></div>
+    <div><b id="ts-spd">–</b><small>km/h</small></div>
+    <div><b id="ts-time">–</b><small>tempo</small></div>
+  </div>
+  <div class="tbtns"><button type="button" id="trip-center" class="sec" hidden>Centrar</button><button type="button" id="trip-end" class="stop">Terminar</button></div>
+</section>
+<section id="tripsum" class="card glass" hidden>
+  <h2>Viagem terminada</h2>
+  <div class="stats">
+    <div><b id="sum-dist">–</b><small>distância</small></div>
+    <div><b id="sum-time">–</b><small>tempo</small></div>
+    <div><b id="sum-avg">–</b><small>média km/h</small></div>
+  </div>
+  <button type="button" id="sum-close" class="cta">Fechar</button>
 </section>
 
 <script>
@@ -935,7 +996,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   };
 
   const BIKES = { city: { type: "Hybrid", speed: 16 }, road: { type: "Road", speed: 21 }, mtb: { type: "Mountain", speed: 14 }, ebike: { type: "Hybrid", speed: 22 } };
-  const DEFAULT_PREFS = { style: "balanced", hills: "some", bike: "city", avoidFast: false, badSurface: true, speed: 16 };
+  const DEFAULT_PREFS = { style: "balanced", hills: "some", bike: "city", avoidFast: false, badSurface: true, speed: 16, theme: "auto" };
 
   const state = {
     map: null, base: null, canvas: null,
@@ -964,21 +1025,35 @@ svg.leaflet-image-layer.leaflet-interactive path {
     L.control.zoom({ position: "topright", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(state.map);
     state.map.on("zoomend", () => { styleNet(); renderGira(); });
     setBase(safe.get("ciclolisboa.base") || "osm");
+    applyTheme();
     state.map.on("click", onMapClick);
+    state.map.on("dragstart", () => { if (trip.on) { trip.follow = false; $("#trip-center").hidden = false; } });
+    window.__ciclo = { state, trip };
     state.map.on("contextmenu", (e) => setPoint(state.pts.from ? "to" : "from", e.latlng, "Ponto no mapa"));
     bindUI();
     loadNetwork();
     startGira();
   }
 
+  function applyTheme() {
+    const t = state.prefs.theme || "auto", r = document.documentElement;
+    if (t === "auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", t);
+    const dark = t === "dark" || (t === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    $("#map").classList.toggle("dark", dark && state.baseId !== "sat");
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = dark ? "#0f1511" : "#0b6b4a";
+    refreshColors(); styleNet();
+    if (state.routes.length) { drawRoutes(); renderList(); }
+  }
   function setBase(id) {
     if (!BASES[id]) id = "osm";
+    state.baseId = id;
     if (state.base) state.map.removeLayer(state.base);
     const b = BASES[id];
     state.base = L.tileLayer(b.url, { subdomains: b.sub, maxZoom: b.max, attribution: b.attr, detectRetina: true }).addTo(state.map);
     state.base.bringToBack();
     $$("#basemaps button").forEach((x) => x.classList.toggle("on", x.dataset.base === id));
     safe.set("ciclolisboa.base", id);
+    if (state.prefs) applyTheme();
   }
 
   // ================= Rede ciclável =================
@@ -1157,6 +1232,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   }
 
   // ================= Rotas =================
+  const fixPt = (t) => [[" à a ", " à "], [" de a ", " da "], [" em a ", " na "], [" por a ", " pela "], [" de o ", " do "], [" em o ", " no "]].reduce((x, [f, r]) => x.split(f).join(r), " " + String(t || "") + " ").trim(); // gramática das instruções do Valhalla
   function decodePoly6(str) {
     const out = []; let i = 0, lat = 0, lng = 0;
     while (i < str.length) {
@@ -1201,6 +1277,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const j = await r.json();
     return [j.trip].concat((j.alternates || []).map((x) => x.trip)).filter(Boolean).map((t) => ({
       pts: t.legs.flatMap((l) => decodePoly6(l.shape)), dist: t.summary.length * 1000, time: t.summary.time, ascent: null, engine: "Valhalla",
+      steps: (t.legs[0].maneuvers || []).map((m) => ({ i: m.begin_shape_index, text: fixPt(m.instruction), type: m.type })),
     }));
   }
   async function fetchAscent(pts) {
@@ -1221,7 +1298,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   }
   const sameRoute = (a, b) => Math.abs(a.dist - b.dist) < 40 && Math.abs(a.pts.length - b.pts.length) / Math.max(a.pts.length, 1) < 0.1;
 
-  async function calcRoutes() {
+  async function calcRoutes(opts = {}) {
     const { from, to } = state.pts;
     if (!from || !to) return setStatus("Escolhe origem e destino numa sugestão, no mapa ou com GPS.", true);
     const id = ++state.reqId; setStatus("A calcular rotas…");
@@ -1244,7 +1321,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
     }
     const ok = [];
     for (const c of cands) { const d = ok.find((x) => sameRoute(x, c)); if (!d) ok.push(c); }
-    state.routes = ok.slice(0, 4); state.sel = 0; scoreRoutes(); setStatus(""); setTab("routes", true);
+    state.routes = ok.slice(0, 4); state.sel = 0; scoreRoutes(); setStatus("");
+    if (opts.trip) { startTripRoute(state.routes[0]); return; }
+    setTab("routes", true);
     resetScroll();
     const tl = $("#search").getBoundingClientRect().bottom + 16, bt = $("#sheet").getBoundingClientRect().height + 24;
     state.map.fitBounds(L.latLngBounds(state.routes.flatMap((r) => r.pts)), { paddingTopLeft: [24, tl], paddingBottomRight: [24, bt], maxZoom: 16 });
@@ -1284,6 +1363,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       li.addEventListener("click", pick); li.addEventListener("keydown", (e) => e.key === "Enter" && pick());
       ol.appendChild(li);
     });
+    $("#start-trip").hidden = false;
     const a = $("#gmaps-link"); a.hidden = false;
     const f = (p) => p.lat.toFixed(6) + "," + p.lng.toFixed(6);
     a.href = "https://www.google.com/maps/dir/?api=1&travelmode=bicycling&origin=" + encodeURIComponent(f(state.pts.from)) + "&destination=" + encodeURIComponent(f(state.pts.to));
@@ -1292,7 +1372,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function drawRoutes() {
     state.routeLayers.forEach((l) => state.map.removeLayer(l)); state.routeLayers = [];
     state.routes.forEach((x, i) => {
-      if (i === state.sel) return;
+      if (i === state.sel || trip.on) return;
       const l = L.polyline(x.pts, { color: COLORS["--route"], weight: 5, opacity: 0.55, dashArray: "1 8", lineCap: "round", interactive: false }).addTo(state.map);
       const hit = L.polyline(x.pts, { weight: 22, opacity: 0 }).addTo(state.map);
       hit.on("click", () => { state.sel = i; renderList(); drawRoutes(); });
@@ -1390,6 +1470,116 @@ svg.leaflet-image-layer.leaflet-interactive path {
     });
   }
 
+
+  // ================= Viagem (acompanhamento em tempo real) =================
+  const trip = { on: false, watch: null, route: null, cum: [], idx: 0, started: false, trail: [], trailLine: null, dot: null, follow: true, t0: 0, dist: 0, last: null, speed: 0, off: 0, rerouting: false, wake: null, lastLL: null };
+  const meIcon = () => L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [16, 16] });
+  const GLYPH = (t) => ([9, 18, 20, 23].includes(t) ? "↗" : [10, 2].includes(t) ? "→" : t === 11 ? "↘" : [12, 13].includes(t) ? "↶" : t === 14 ? "↙" : [15, 3, 19, 21].includes(t) ? "←" : [16, 24].includes(t) ? "↖" : [4, 5, 6].includes(t) ? "⚑" : [26, 27].includes(t) ? "⟳" : "↑");
+
+  function startTripRoute(r) {
+    trip.route = r; trip.idx = 0; trip.started = false; trip.off = 0;
+    trip.cum = [0]; for (let i = 1; i < r.pts.length; i++) trip.cum.push(trip.cum[i - 1] + dist(r.pts[i - 1], r.pts[i]));
+    drawRoutes();
+  }
+  function locateOnRoute(p) {
+    const pts = trip.route.pts, P = toXY(p);
+    const from = trip.started ? Math.max(0, trip.idx - 5) : 0, to = trip.started ? Math.min(pts.length - 2, trip.idx + 150) : pts.length - 2;
+    let best = { d: Infinity, idx: 0, along: 0 };
+    for (let i = from; i <= to; i++) {
+      const a = toXY(pts[i]), b = toXY(pts[i + 1]), dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      let t = l2 ? ((P.x - a.x) * dx + (P.y - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(P.x - (a.x + t * dx), P.y - (a.y + t * dy));
+      if (d < best.d) best = { d, idx: i, along: trip.cum[i] + t * Math.sqrt(l2) };
+    }
+    if (trip.started && best.d > 40) { // pode ter saltado para outro troço: procura na rota toda
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (i >= from && i <= to) continue;
+        const a = toXY(pts[i]), b = toXY(pts[i + 1]), dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+        let t = l2 ? ((P.x - a.x) * dx + (P.y - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(P.x - (a.x + t * dx), P.y - (a.y + t * dy));
+        if (d < best.d) best = { d, idx: i, along: trip.cum[i] + t * Math.sqrt(l2) };
+      }
+    }
+    return best;
+  }
+  const fmtClock = (ms) => new Date(ms).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+  const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };
+
+  function startTrip() {
+    const r = state.routes[state.sel]; if (!r) return;
+    if (!navigator.geolocation) return setStatus("Geolocalização indisponível neste browser.", true);
+    Object.assign(trip, { on: true, trail: [], dist: 0, last: null, speed: 0, off: 0, follow: true, t0: Date.now(), lastLL: null, rerouting: false });
+    startTripRoute(r);
+    trip.trailLine = L.polyline([], { color: "#12a37f", weight: 6, opacity: 0.95, interactive: false }).addTo(state.map);
+    $("#search").hidden = true; $("#sheet").hidden = true; $("#trip").hidden = false; $("#tripbar").hidden = false; $("#trip-center").hidden = true;
+    $("#trip-glyph").textContent = "↑"; $("#trip-dist").textContent = "A procurar GPS…"; $("#trip-text").textContent = "Mantém o ecrã aceso e ao ar livre.";
+    trip.watch = navigator.geolocation.watchPosition(onFix, onFixErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    requestWake();
+  }
+  async function requestWake() { try { if (navigator.wakeLock) trip.wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
+  function onFixErr(e) { $("#trip-dist").textContent = "Sem GPS"; $("#trip-text").textContent = e && e.code === 1 ? "Permite a localização nas definições do Safari." : "A tentar de novo…"; }
+
+  function onFix(pos) {
+    if (!trip.on) return;
+    const c = pos.coords, ll = [c.latitude, c.longitude], now = Date.now();
+    if (!trip.dot) trip.dot = L.marker(ll, { icon: meIcon(), interactive: false, zIndexOffset: 2000 }).addTo(state.map); else trip.dot.setLatLng(ll);
+    if (trip.last) {
+      const d = dist(trip.last.ll, ll), dt = Math.max(0.5, (now - trip.last.t) / 1000);
+      if (d > 4 && c.accuracy <= 50) { trip.dist += d; trip.trail.push(ll); trip.trailLine.setLatLngs(trip.trail); }
+      const v = c.speed != null && c.speed >= 0 ? c.speed : d / dt; trip.speed = trip.speed * 0.6 + Math.min(v, 14) * 0.4; // máx. ~50 km/h
+    } else trip.trail.push(ll);
+    trip.last = { ll, t: now }; trip.lastLL = ll;
+    if (trip.follow) state.map.setView(ll, Math.max(state.map.getZoom(), 17), { animate: true });
+    updateTripHud(ll, c.accuracy, now);
+  }
+
+  function updateTripHud(ll, acc, now) {
+    const r = trip.route, loc = locateOnRoute(ll);
+    trip.idx = loc.idx; trip.started = true;
+    const total = trip.cum[trip.cum.length - 1] || 1, rem = Math.max(0, total - loc.along);
+    if (loc.d > 60 && acc <= 60) trip.off++; else trip.off = 0;
+    $("#ts-rem").textContent = fmtD(rem);
+    $("#ts-eta").textContent = fmtClock(now + (r.time * rem / total) * 1000);
+    $("#ts-spd").textContent = (trip.speed * 3.6).toFixed(trip.speed * 3.6 < 10 ? 1 : 0).replace(".", ",");
+    $("#ts-time").textContent = fmtDur(now - trip.t0);
+    if (trip.off >= 3 && !trip.rerouting) return reroute(ll);
+    if (trip.rerouting) return;
+    if (rem < 25) { $("#trip-glyph").textContent = "⚑"; $("#trip-dist").textContent = "Chegaste"; $("#trip-text").textContent = "Destino alcançado."; return; }
+    if (loc.d > 60) { $("#trip-glyph").textContent = "?"; $("#trip-dist").textContent = "Fora da rota"; $("#trip-text").textContent = "A confirmar a tua posição…"; return; }
+    const steps = r.steps || [], next = steps.find((s) => s.i > loc.idx);
+    if (next) {
+      $("#trip-glyph").textContent = GLYPH(next.type);
+      $("#trip-dist").textContent = fmtD(Math.max(0, trip.cum[Math.min(next.i, trip.cum.length - 1)] - loc.along));
+      $("#trip-text").textContent = next.text;
+    } else { $("#trip-glyph").textContent = "↑"; $("#trip-dist").textContent = fmtD(rem); $("#trip-text").textContent = r.steps ? "Segue até ao destino." : "Segue a rota azul no mapa."; }
+  }
+
+  async function reroute(ll) {
+    trip.rerouting = true;
+    $("#trip-glyph").textContent = "⟲"; $("#trip-dist").textContent = "A recalcular…"; $("#trip-text").textContent = "Saíste da rota.";
+    state.pts.from = L.latLng(ll[0], ll[1]); inputOf("from").value = "A minha posição"; syncPins();
+    await calcRoutes({ trip: true });
+    trip.rerouting = false; trip.off = 0;
+    if (trip.on && trip.lastLL) updateTripHud(trip.lastLL, 10, Date.now());
+  }
+
+  function endTrip(show) {
+    if (!trip.on) return;
+    const ms = Date.now() - trip.t0, km = trip.dist;
+    trip.on = false;
+    if (trip.watch != null) navigator.geolocation.clearWatch(trip.watch); trip.watch = null;
+    try { if (trip.wake) trip.wake.release(); } catch (_) {} trip.wake = null;
+    if (trip.trailLine) state.map.removeLayer(trip.trailLine); trip.trailLine = null;
+    if (trip.dot) state.map.removeLayer(trip.dot); trip.dot = null;
+    $("#trip").hidden = true; $("#tripbar").hidden = true;
+    if (show) {
+      $("#sum-dist").textContent = fmtD(km); $("#sum-time").textContent = fmtDur(ms);
+      $("#sum-avg").textContent = ms > 0 ? ((km / 1000) / (ms / 3600000)).toFixed(1).replace(".", ",") : "–";
+      $("#tripsum").hidden = false;
+    } else { $("#search").hidden = false; $("#sheet").hidden = false; }
+    drawRoutes();
+  }
+
   // ================= UI =================
   function setStatus(t, err) { const el = $("#status"); el.textContent = t; el.className = err ? "err" : ""; updateBar(); }
   function updateBar() { $("#bar").hidden = !($("#status").textContent || state.pts.from || state.pts.to || state.routes.length); }
@@ -1397,7 +1587,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     state.reqId++; state.pts = { from: null, to: null }; state.routes = []; state.pick = null;
     $("#from").value = ""; $("#to").value = "";
     $$("[data-pick]").forEach((x) => x.classList.remove("pick-on"));
-    syncPins(); drawRoutes(); $("#routes").innerHTML = ""; $("#hint").hidden = false; $("#gmaps-link").hidden = true;
+    syncPins(); drawRoutes(); $("#routes").innerHTML = ""; $("#hint").hidden = false; $("#gmaps-link").hidden = true; $("#start-trip").hidden = true;
     setStatus(""); state.map.setView(CENTER, 13); styleNet();
   }
   const resetScroll = () => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; };
@@ -1444,6 +1634,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     $$(".seg[data-pref]").forEach((g) => g.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
       state.prefs[g.dataset.pref] = b.dataset.v;
+      if (g.dataset.pref === "theme") { savePrefs(); syncPrefsUI(); applyTheme(); return; }
       if (g.dataset.pref === "bike") state.prefs.speed = BIKES[b.dataset.v].speed;
       prefsChanged();
     }));
@@ -1451,9 +1642,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
     $("#speed").addEventListener("input", (e) => { state.prefs.speed = +e.target.value; $("#speed-out").textContent = e.target.value + " km/h"; });
     $("#speed").addEventListener("change", prefsChanged);
     $("#prefs-reset").addEventListener("click", () => { state.prefs = { ...DEFAULT_PREFS }; prefsChanged(); });
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      refreshColors(); styleNet(); if (state.routes.length) { drawRoutes(); renderList(); }
-    });
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+    $("#start-trip").addEventListener("click", startTrip);
+    $("#trip-end").addEventListener("click", () => endTrip(true));
+    $("#trip-center").addEventListener("click", () => { trip.follow = true; $("#trip-center").hidden = true; if (trip.lastLL) state.map.setView(trip.lastLL, Math.max(state.map.getZoom(), 17)); });
+    $("#sum-close").addEventListener("click", () => { $("#tripsum").hidden = true; $("#search").hidden = false; $("#sheet").hidden = false; });
+    document.addEventListener("visibilitychange", () => { if (trip.on && !document.hidden) requestWake(); });
   }
 
   init();
